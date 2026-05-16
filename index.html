@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Casino Ultimate - v14 Updated</title>
+    <style>
+        :root { --primary: #00d4ff; --gold: #ffd700; --bg: #050505; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: #fff; overflow: hidden; }
+        .hidden { display: none !important; }
+        .btn-main { background: linear-gradient(180deg, var(--primary), #005f73); border: none; color: #fff; padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        
+        /* LOBBY STYLE */
+        .lobby-screen { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; background: radial-gradient(circle, #001f3f, #000); }
+        .user-bar { width: 90%; display: flex; justify-content: space-between; padding: 20px; background: rgba(0,212,255,0.1); border-radius: 0 0 20px 20px; border: 1px solid var(--primary); }
+        .game-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 90%; margin-top: 30px; }
+        .game-card { height: 120px; border: 2px solid #333; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; transition: 0.3s; background: rgba(255,255,255,0.05); cursor: pointer; }
+        .game-card:hover { border-color: var(--primary); transform: scale(1.05); background: rgba(0,212,255,0.1); }
+
+        /* SLOT MACHINE (NỔ HŨ) */
+        .slot-container { 
+            width: 100%; 
+            height: 100%; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: space-between;
+            position: relative; 
+            box-sizing: border-box;
+            padding-bottom: 15px;
+        }
+        .slot-window { 
+            display: flex; 
+            gap: 4px; 
+            align-items: center; 
+            justify-content: center;
+            background: #111; 
+            padding: 10px; 
+            border-radius: 15px; 
+            border: 4px solid var(--gold); 
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+            max-width: 95%;
+            transition: box-shadow 0.3s ease;
+        }
+        .slot-window.buy-active {
+            box-shadow: 0 0 40px #ff0055, 0 0 70px var(--gold);
+            border-color: #ff0055;
+        }
+
+        .reel-column { 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden; 
+            background: #000; 
+            border-radius: 5px;
+            position: relative;
+        }
+        .reel-strip {
+            display: flex; 
+            flex-direction: column; 
+            gap: 4px;
+            transform: translateY(0);
+        }
+        
+        .reel-strip.spinning {
+            animation: reelBlur 0.15s linear infinite;
+        }
+        @keyframes reelBlur {
+            0% { transform: translateY(-45px); }
+            100% { transform: translateY(0); }
+        }
+
+        .symbol { 
+            width: 44px; 
+            height: 44px; 
+            flex-shrink: 0;
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 20px; 
+            border-bottom: 1px solid #222; 
+            margin-bottom: 4px;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            box-sizing: border-box;
+        }
+        .symbol.win-highlight { background: var(--gold); color: #000; animation: flash 0.3s infinite alternate; border-radius: 5px; }
+        .symbol.pop-out { transform: scale(0); opacity: 0; }
+        .symbol.wild-sym { background: linear-gradient(135deg, #ff007f, #ff7f00); color: #fff; font-weight: 900; font-size: 14px; border-radius: 5px; box-shadow: 0 0 10px #ff007f; border: 1px solid #fff; }
+        
+        .symbol.scatter-sym { color: var(--gold); font-weight: bold; font-size: 10px; letter-spacing: 0.3px; text-shadow: 0 0 8px rgba(255, 215, 0, 0.6); }
+        
+        @keyframes flash { from { opacity: 1; } to { opacity: 0.4; } }
+
+        .win-display {
+            font-size: 22px;
+            color: #2ecc71;
+            font-weight: bold;
+            height: 26px;
+            text-shadow: 0 0 10px rgba(46, 204, 113, 0.6);
+            margin-top: 5px;
+        }
+
+        .chip-container { display: flex; gap: 8px; margin-bottom: 4px; justify-content: center; }
+        .chip {
+            width: 45px; height: 45px; border-radius: 50%; border: 3px dashed #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 11px; font-weight: bold; color: #fff; cursor: pointer;
+            transition: 0.2s; box-shadow: 0 3px 5px rgba(0,0,0,0.3);
+        }
+        .chip-10k { background: #3498db; }
+        .chip-20k { background: #e67e22; }
+        .chip-50k { background: #9b59b6; }
+        .chip-100k { background: #e74c3c; }
+        .chip.active { transform: scale(1.1); border-style: solid; border-color: var(--gold); box-shadow: 0 0 15px var(--gold); }
+
+        .game-user-bar {
+            display: flex; justify-content: space-between; width: 90%; 
+            margin-top: 45px; padding: 6px 12px; background: rgba(0,0,0,0.6); 
+            border-radius: 10px; border: 1px solid #333; font-size: 13px;
+        }
+
+        .back-btn { position: absolute; top: 10px; left: 10px; padding: 6px 12px; background: #e74c3c; border: none; color: #fff; border-radius: 5px; font-size: 12px; z-index: 100; cursor: pointer; font-weight: bold; }
+
+        .mobile-frame { width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; align-items: center; }
+        
+        .control-group { display: flex; justify-content: center; gap: 8px; align-items: center; margin-top: 5px; width: 95%; }
+        .btn-control { padding: 10px 14px; font-size: 13px; border-radius: 20px; font-weight: bold; cursor: pointer; border: none; }
+        .btn-skip { background: #e67e22; color: #fff; }
+        .btn-auto { background: #9b59b6; color: #fff; }
+        .btn-auto.active { background: #2ecc71; box-shadow: 0 0 10px #2ecc71; }
+        
+        .btn-buy-feature { background: linear-gradient(180deg, #ff0055, #990033); color: #fff; border: 1px solid var(--gold); text-shadow: 0 1px 3px rgba(0,0,0,0.5); font-size: 12px; padding: 10px 12px; border-radius: 20px; font-weight: bold; cursor: pointer; }
+
+        .fs-popup {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95); z-index: 1000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 20px; box-sizing: border-box;
+        }
+        .fs-content {
+            border: 3px solid var(--gold); background: #0c0f12; padding: 40px 20px;
+            border-radius: 20px; box-shadow: 0 0 30px var(--gold); max-width: 90%;
+        }
+        .fs-title { color: #ff3e3e; font-size: 28px; font-weight: 900; margin-bottom: 20px; text-shadow: 0 0 15px rgba(255, 62, 62, 0.6); animation: flash 0.5s infinite alternate; }
+        .fs-subtitle { color: var(--gold); font-size: 22px; font-weight: bold; margin-bottom: 30px; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+
+    <div id="fs-bonus-screen" class="fs-popup hidden">
+        <div class="fs-content">
+            <div class="fs-title">🎰 XUẤT SẮC! 🎰</div>
+            <div id="fs-bonus-title-detail" class="fs-subtitle">VÀO Ô MAY MẮN<br>+ 10 LƯỢT MIỄN PHÍ</div>
+            <div style="color: #2ecc71; font-size: 16px; margin-bottom: 25px; font-weight: bold;">Hệ nhân khởi điểm bắt đầu từ X8!</div>
+            <button class="btn-main" style="padding: 12px 40px; font-size: 18px; border-radius: 30px; background: linear-gradient(180deg, var(--gold), #b8860b); color: #000; box-shadow: 0 0 15px var(--gold);" onclick="closeFSBonusScreen()">BẮT ĐẦU</button>
+        </div>
+    </div>
+
+    <div id="screen-auth" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;">
+        <div style="border: 2px solid var(--primary); padding: 40px; border-radius: 20px; text-align: center; width: 80%; background: #0a0a0a;">
+            <h1 style="color: var(--primary); margin-bottom: 20px; letter-spacing: 5px;">AI CASINO</h1>
+            <input type="text" id="auth-user" placeholder="Nhập tên của bạn" style="width: 100%; padding: 12px; margin: 15px 0; border-radius: 8px; border: 1px solid var(--primary); background: #111; color: #fff; box-sizing: border-box;">
+            <button class="btn-main" style="width: 100%; padding: 15px;" onclick="login()">VÀO SÒNG</button>
+        </div>
+    </div>
+
+    <div id="screen-lobby" class="lobby-screen hidden">
+        <div class="user-bar">
+            <div><span style="color: var(--primary);">👤 </span> <span id="lobby-name">---</span></div>
+            <div><span style="color: var(--gold);">💰 </span> <span id="lobby-balance">500,000</span></div>
+        </div>
+        <h2 style="margin-top: 50px; letter-spacing: 2px; color: #fff; text-shadow: 0 0 10px var(--primary);">TRUNG TÂM GIẢI TRÍ</h2>
+        <div class="game-grid">
+            <div class="game-card" onclick="openGame('baccarat')">BACCARAT</div>
+            <div class="game-card" onclick="openGame('tai-xiu')">TÀI XỈU</div>
+            <div class="game-card" onclick="openGame('xi-dat')">XÌ DÁCH</div>
+            <div class="game-card" style="border-color: var(--gold); color: var(--gold);" onclick="openGame('no-hu')">QUYẾT CHIẾN</div>
+        </div>
+    </div>
+
+    <div id="game-no-hu" class="mobile-frame hidden" style="background: linear-gradient(180deg, #021a0b 0%, #000 100%);">
+        <button class="back-btn" onclick="backToLobby()">RA SẢNH</button>
+        
+        <div class="slot-container">
+            <div class="game-user-bar" style="visibility: hidden; height: 0; margin-top: 25px; padding: 0;"></div>
+
+            <div style="text-align: center; margin-top: 5px;">
+                <h2 style="color: var(--gold); margin: 0; text-shadow: 0 0 15px #ffd700; font-size: 22px;">NỔ HŨ QUYẾT CHIẾN</h2>
+                <div id="multiplier-tag" style="font-size: 24px; color: #ff3e3e; font-weight: 900; margin-top: 2px;">X1</div>
+            </div>
+            
+            <div class="slot-window" id="slot-board">
+            </div>
+
+            <div id="win-amount-display" class="win-display"></div>
+
+            <div id="free-spin-display" style="font-size: 18px; color: #ffdd00; font-weight: bold;" class="hidden">Lượt quay miễn phí: 10</div>
+
+            <div style="text-align: center; width: 100%;">
+                <div style="font-size: 13px; margin-bottom: 6px; color: #ccc;">Chọn mức cược (Chip):</div>
+                <div class="chip-container">
+                    <div class="chip chip-10k active" onclick="selectBet(10000, this)">10K</div>
+                    <div class="chip chip-20k" onclick="selectBet(20000, this)">20K</div>
+                    <div class="chip chip-50k" onclick="selectBet(50000, this)">50K</div>
+                    <div class="chip chip-100k" onclick="selectBet(100000, this)">100K</div>
+                </div>
+
+                <div style="font-size: 14px; margin-bottom: 10px; color: var(--gold); font-weight: bold;">
+                    Số dư: <span id="game-nh-balance-bottom">0</span> $
+                </div>
+
+                <div class="control-group">
+                    <button id="buy-feature-btn" class="btn-buy-feature" onclick="buyScatterFeature()">MUA SCATTER<br><span id="buy-price-tag" style="font-size:10px; color:#fff;">650K</span></button>
+                    <button id="auto-btn" class="btn-control btn-auto" onclick="toggleAuto()">TỰ QUAY: OFF</button>
+                    <button id="spin-btn" class="btn-main" style="padding: 10px 22px; font-size: 16px; border-radius: 50px; background: linear-gradient(180deg, #ffd700, #b8860b); color: #000; box-shadow: 0 5px 15px rgba(0,0,0,0.5);" onclick="spinSlot()">QUAY NGAY</button>
+                    <button id="skip-btn" class="btn-control btn-skip" onclick="triggerSkipSpin()">SKIP</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-baccarat" class="mobile-frame hidden"><button class="back-btn" onclick="backToLobby()">RA SẢNH</button><h2 style="margin-top:100px;">BACCARAT</h2></div>
+    <div id="game-tai-xiu" class="mobile-frame hidden"><button class="back-btn" onclick="backToLobby()">RA SẢNH</button><h2 style="margin-top:100px;">TÀI XỈU</h2></div>
+    <div id="game-xi-dat" class="mobile-frame hidden"><button class="back-btn" onclick="backToLobby()">RA SẢNH</button><h2 style="margin-top:100px;">XÌ DÁCH</h2></div>
+
+    <script>
+        let userData = { name: '', balance: 1000000 };
+        const symbols = ['J', 'Q', 'A', 'K', '🍾', '🪖', '🔫', '🤠', 'Scatter'];
+        
+        const reelCounts = [3, 4, 6, 6, 4, 3]; 
+        let isSpinning = false;
+        
+        const multiplierSequenceNormal = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024];
+        const multiplierSequenceFS = [8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096];
+        
+        let comboIndex = 0; 
+        
+        let currentBet = 10000; 
+        let totalTurnWin = 0; 
+        let freeSpins = 0;
+        let isFreeSpinSessionActive = false; 
+
+        let isAuto = false;
+        let isCurrentTurnSkip = false; 
+        let isFeatureBoughtMode = false; 
+        let buyFeaturePricePaid = 0; // Lưu lại giá tiền vừa mua tính năng
+        let forcePayoutGuarantee = false; // Kích hoạt nhánh trả lại tiền thắng >= số tiền bỏ ra mua
+        
+        let autoTimeout = null;
+        let resolvePopupPromise = null; 
+        let blurInterval = null; // Quản lý vòng lặp xoay mờ hình ảnh
+
+        function login() {
+            const name = document.getElementById('auth-user').value;
+            if(!name) return alert("Vui lòng nhập tên!");
+            userData.name = name.toUpperCase();
+            document.getElementById('screen-auth').classList.add('hidden');
+            document.getElementById('screen-lobby').classList.remove('hidden');
+            updateLobby();
+        }
+
+        function updateLobby() {
+            const formattedBalance = userData.balance.toLocaleString();
+            document.getElementById('lobby-name').innerText = userData.name;
+            document.getElementById('lobby-balance').innerText = formattedBalance;
+            document.getElementById('game-nh-balance-bottom').innerText = formattedBalance;
+            updateBuyPriceTag();
+        }
+
+        function updateBuyPriceTag() {
+            const tag = document.getElementById('buy-price-tag');
+            if (currentBet === 10000) tag.innerText = "650K";
+            else if (currentBet === 20000) tag.innerText = "1.65M";
+            else if (currentBet === 50000) tag.innerText = "2.8M";
+            else if (currentBet === 100000) tag.innerText = "5M";
+        }
+
+        function openGame(gameId) {
+            document.getElementById('screen-lobby').classList.add('hidden');
+            document.getElementById('game-' + gameId).classList.remove('hidden');
+            if(gameId === 'no-hu') {
+                document.getElementById('win-amount-display').innerText = "";
+                updateLobby();
+                initSlot();
+            }
+        }
+
+        function backToLobby() {
+            stopAuto();
+            document.querySelectorAll('.mobile-frame').forEach(f => f.classList.add('hidden'));
+            document.getElementById('screen-lobby').classList.remove('hidden');
+            updateLobby();
+        }
+
+        function selectBet(amount, chipElement) {
+            if(isSpinning || freeSpins > 0 || isAuto || isFeatureBoughtMode) return; 
+            currentBet = amount;
+            document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            chipElement.classList.add('active');
+            updateBuyPriceTag();
+        }
+
+        function buyScatterFeature() {
+            if (isSpinning || freeSpins > 0 || isAuto || isFeatureBoughtMode) return;
+            
+            let price = 650000;
+            if (currentBet === 20000) price = 1650000;
+            else if (currentBet === 50000) price = 2800000;
+            else if (currentBet === 100000) price = 5000000;
+
+            if (userData.balance < price) {
+                return alert("Số dư tài khoản của bạn không đủ để mua gói tính năng Scatter này!");
+            }
+
+            userData.balance -= price;
+            buyFeaturePricePaid = price;
+            isFeatureBoughtMode = true;
+            updateLobby();
+
+            document.getElementById('slot-board').classList.add('buy-active');
+            spinSlot();
+        }
+
+        function toggleAuto() {
+            if (freeSpins > 0 || isFeatureBoughtMode) return;
+            isAuto = !isAuto;
+            const autoBtn = document.getElementById('auto-btn');
+            if (isAuto) {
+                autoBtn.innerText = "TỰ QUAY: ON";
+                autoBtn.classList.add('active');
+                if (!isSpinning) {
+                    isCurrentTurnSkip = false;
+                    spinSlot();
+                }
+            } else {
+                stopAuto();
+            }
+        }
+
+        function stopAuto() {
+            isAuto = false;
+            const autoBtn = document.getElementById('auto-btn');
+            if (autoBtn) {
+                autoBtn.innerText = "TỰ QUAY: OFF";
+                autoBtn.classList.remove('active');
+            }
+            if (autoTimeout) clearTimeout(autoTimeout);
+        }
+
+        // TÍNH NĂNG ẤN NÚT SKIP TRONG LÚC ĐANG XOAY: NGẮT HOẠT ẢNH RA KẾT QUẢ NGAY LẬP TỨC
+        function triggerSkipSpin() {
+            if (isSpinning) {
+                isCurrentTurnSkip = true;
+                if (blurInterval) {
+                    clearInterval(blurInterval);
+                    blurInterval = null;
+                }
+                stopReelAnimationsDirectly();
+                return;
+            }
+            isCurrentTurnSkip = true;
+            spinSlot();
+        }
+
+        // Hàm ngắt nhanh toàn bộ class animation cuộn mờ lập tức
+        function stopReelAnimationsDirectly() {
+            for(let i=0; i<reelCounts.length; i++) {
+                const s = document.getElementById(`strip-${i}`);
+                if (s) s.classList.remove('spinning');
+            }
+        }
+
+        function getRandomSymbol(colIndex) {
+            const rand = Math.random();
+            let scatterChance = 0.008; 
+
+            if (colIndex === 0 || colIndex === 1) { 
+                scatterChance = 0.03; 
+            }
+
+            if (rand < scatterChance) {
+                return 'Scatter';
+            } else {
+                return symbols[Math.floor(Math.random() * (symbols.length - 1))];
+            }
+        }
+
+        function initSlot() {
+            const board = document.getElementById('slot-board');
+            board.innerHTML = '';
+            reelCounts.forEach((count, i) => {
+                const col = document.createElement('div');
+                col.className = 'reel-column';
+                col.style.height = (count * 48) + 'px'; 
+
+                const strip = document.createElement('div');
+                strip.className = 'reel-strip';
+                strip.id = `strip-${i}`;
+
+                for(let j=0; j < count; j++) {
+                    const sym = document.createElement('div');
+                    sym.className = 'symbol';
+                    const text = getRandomSymbol(i);
+                    sym.innerText = text;
+                    if(text === "Scatter") sym.classList.add('scatter-sym');
+                    strip.appendChild(sym);
+                }
+                col.appendChild(strip);
+                board.appendChild(col);
+            });
+        }
+
+        const sleep = ms => {
+            return new Promise(res => setTimeout(res, ms));
+        };
+
+        function closeFSBonusScreen() {
+            document.getElementById('fs-bonus-screen').classList.add('hidden');
+            if (resolvePopupPromise) {
+                resolvePopupPromise();
+            }
+        }
+
+        async function spinSlot() {
+            if(isSpinning && !isCurrentTurnSkip) return;
+            
+            if (!isFeatureBoughtMode) {
+                if(userData.balance < currentBet && freeSpins === 0) {
+                    stopAuto();
+                    return alert("Số dư không đủ để đặt mức cược này!");
+                }
+                if (freeSpins > 0) {
+                    freeSpins--;
+                    isFreeSpinSessionActive = true;
+                    document.getElementById('free-spin-display').innerText = "Lượt quay miễn phí: " + freeSpins;
+                    if (freeSpins === 0) {
+                        document.getElementById('free-spin-display').classList.add('hidden');
+                    }
+                } else {
+                    userData.balance -= currentBet;
+                    isFreeSpinSessionActive = false;
+                    updateLobby();
+                }
+            } else {
+                isFreeSpinSessionActive = false;
+            }
+            
+            isSpinning = true;
+            document.getElementById('spin-btn').disabled = true;
+            
+            comboIndex = 0;
+            let currentSequence = isFreeSpinSessionActive ? multiplierSequenceFS : multiplierSequenceNormal;
+            document.getElementById('multiplier-tag').innerText = "X" + currentSequence[comboIndex];
+            document.getElementById('win-amount-display').innerText = "";
+            totalTurnWin = 0;
+
+            const strips = [];
+            for(let i=0; i<reelCounts.length; i++) {
+                const s = document.getElementById(`strip-${i}`);
+                strips.push(s);
+                if (!isCurrentTurnSkip) {
+                    s.classList.add('spinning');
+                }
+            }
+
+            strips.forEach(strip => {
+                Array.from(strip.children).forEach(sym => {
+                    sym.classList.remove('wild-sym');
+                });
+            });
+
+            // Nếu không bấm SKIP từ trước thì kích hoạt luồng chạy mờ xúc xắc
+            if (!isCurrentTurnSkip) {
+                blurInterval = setInterval(() => {
+                    strips.forEach((strip, i) => {
+                        Array.from(strip.children).forEach(sym => {
+                            const text = getRandomSymbol(i);
+                            sym.innerText = text;
+                            if(text === "Scatter") sym.classList.add('scatter-sym'); else sym.classList.remove('scatter-sym');
+                        });
+                    });
+                }, 60);
+
+                await new Promise(r => setTimeout(r, 1200));
+                if (blurInterval) {
+                    clearInterval(blurInterval);
+                    blurInterval = null;
+                }
+            }
+
+            stopReelAnimationsDirectly();
+
+            strips.forEach((strip, i) => {
+                Array.from(strip.children).forEach(sym => {
+                    const text = getRandomSymbol(i);
+                    sym.innerText = text;
+                    if(text === "Scatter") sym.classList.add('scatter-sym'); else sym.classList.remove('scatter-sym');
+                });
+            });
+
+            // XỬ LÝ ĐẶC BIỆT KHI MUA SCATTER
+            if (isFeatureBoughtMode) {
+                document.getElementById('slot-board').classList.remove('buy-active');
+                
+                // Quyết định ngẫu nhiên: 3 Scatter hay 4 Scatter
+                let randScatterType = Math.random(); 
+                
+                if (randScatterType < 0.85) { 
+                    // NHÁNH 1: RA ĐÚNG 3 SCATTER -> +10 VÒNG, CÓ 65% TỶ LỆ ĂN LẠI ĐỦ TIỀN VỐN ĐÃ MUA
+                    let targetPositions = [{c:0, r:0}, {c:1, r:1}, {c:2, r:2}];
+                    targetPositions.forEach(pos => {
+                        const strip = document.getElementById(`strip-${pos.c}`);
+                        if(strip && strip.children[pos.r]) {
+                            strip.children[pos.r].innerText = "Scatter";
+                            strip.children[pos.r].classList.add('scatter-sym');
+                        }
+                    });
+
+                    // 65% Tỉ lệ nhận được bảo hiểm thắng lại đủ số tiền đã chi ra mua
+                    if (Math.random() <= 0.65) {
+                        forcePayoutGuarantee = true; 
+                    } else {
+                        forcePayoutGuarantee = false;
+                    }
+                    
+                    document.getElementById('fs-bonus-title-detail').innerHTML = "VÀO Ô MAY MẮN<br>+ 10 LƯỢT MIỄN PHÍ";
+                    freeSpins = 10;
+                } 
+                else {
+                    // NHÁNH 2: RA ĐÚNG 4 SCATTER -> +12 VÒNG MIỄN PHÍ, CHỈ HIỂN THỊ ĐÚNG 4 SCATTER KHÔNG CÓ HƠN
+                    // Dọn dẹp sạch toàn bộ Scatter cũ trên DOM trước để tránh bị dư thừa
+                    for(let i=0; i<6; i++) {
+                        const strip = document.getElementById(`strip-${i}`);
+                        Array.from(strip.children).forEach(sym => {
+                            if(sym.innerText === "Scatter") {
+                                sym.innerText = "A";
+                                sym.classList.remove('scatter-sym');
+                            }
+                        });
+                    }
+                    // Đặt chính xác đúng 4 ô Scatter cố định ngẫu nhiên dòng
+                    let exact4Positions = [{c:0, r:1}, {c:1, r:2}, {c:2, r:0}, {c:4, r:1}];
+                    exact4Positions.forEach(pos => {
+                        const strip = document.getElementById(`strip-${pos.c}`);
+                        if(strip && strip.children[pos.r]) {
+                            strip.children[pos.r].innerText = "Scatter";
+                            strip.children[pos.r].classList.add('scatter-sym');
+                        }
+                    });
+
+                    forcePayoutGuarantee = false; // Nhánh 4 hũ dựa trên tỷ lệ x1024 may mắn ngẫu nhiên
+                    document.getElementById('fs-bonus-title-detail').innerHTML = "🌟 SIÊU CẤP ĐẶC BIỆT 🌟<br>+ 12 LƯỢT MIỄN PHÍ";
+                    freeSpins = 12;
+                }
+
+                // Kích hoạt hiển thị giao diện phần thưởng free spin
+                document.getElementById('free-spin-display').innerText = "Lượt quay miễn phí: " + freeSpins;
+                document.getElementById('free-spin-display').classList.remove('hidden');
+                document.getElementById('fs-bonus-screen').classList.remove('hidden');
+                
+                await new Promise(resolve => {
+                    resolvePopupPromise = resolve;
+                });
+            }
+
+            let hasWin = true;
+            while(hasWin) {
+                hasWin = await checkAndProcessWin(currentBet);
+                if(hasWin) {
+                    let seq = isFreeSpinSessionActive ? multiplierSequenceFS : multiplierSequenceNormal;
+                    if (comboIndex < seq.length - 1) {
+                        comboIndex++;
+                    }
+                    document.getElementById('multiplier-tag').innerText = "X" + seq[comboIndex];
+                    
+                    // Nếu kích hoạt nút SKIP, bỏ qua thời gian chờ hoạt ảnh trúng thưởng nổ hũ
+                    if (!isCurrentTurnSkip) {
+                        await sleep(400); 
+                    }
+                }
+            }
+            
+            isSpinning = false;
+            document.getElementById('spin-btn').disabled = false;
+
+            let usedSkip = isCurrentTurnSkip;
+            isCurrentTurnSkip = false;
+            isFeatureBoughtMode = false; 
+
+            if (freeSpins > 0) {
+                autoTimeout = setTimeout(spinSlot, usedSkip ? 100 : 1200); 
+            } else if (isAuto) {
+                autoTimeout = setTimeout(spinSlot, usedSkip ? 100 : 1000);
+            }
+        }
+
+        async function checkAndProcessWin(bet) {
+            // HỆ THỐNG KIỂM SOÁT TỶ LỆ TRÚNG GIẢI THƯỞNG 35% ĂN VÀ 65% THUA
+            // Nếu có kích hoạt chế độ bảo hiểm ăn lại tiền khi mua Scatter, sẽ ép trúng thưởng liên tục cho đến khi gom đủ tiền vốn
+            if (!forcePayoutGuarantee) {
+                if (Math.random() > 0.35) {
+                    return false; 
+                }
+            }
+
+            const currentMatrix = [];
+            let scatterCount = 0;
+
+            for(let i=0; i<reelCounts.length; i++) {
+                const strip = document.getElementById(`strip-${i}`);
+                const columnSymbols = Array.from(strip.children).map(el => {
+                    if (el.innerText === 'Scatter') {
+                        scatterCount++;
+                    }
+                    return el.innerText;
+                });
+                currentMatrix.push(columnSymbols); 
+            }
+
+            // Chỉ xử lý tự kích hoạt Scatter nếu không phải đang trong lượt vừa mua tính năng (để không bị trùng lặp cộng dồn)
+            if (scatterCount >= 3 && !isSpinning) {
+                freeSpins += 10;
+                document.getElementById('free-spin-display').innerText = "Lượt quay miễn phí: " + freeSpins;
+                document.getElementById('free-spin-display').classList.remove('hidden');
+                document.getElementById('fs-bonus-title-detail').innerHTML = "VÀO Ô MAY MẮN<br>+ 10 LƯỢT MIỄN PHÍ";
+                document.getElementById('fs-bonus-screen').classList.remove('hidden');
+                
+                await new Promise(resolve => {
+                    resolvePopupPromise = resolve;
+                });
+            }
+
+            const explodeMap = currentMatrix.map(col => col.map(() => false));
+            let winLines = 0;
+            const pendingWilds = [];
+
+            currentMatrix[0].forEach((sym0, rowIdx0) => {
+                let targetSym = sym0;
+                let matchLength = 1;
+                let trackingExplodes = [{col: 0, row: rowIdx0}];
+                let countSymbolsInCol1And2 = 1; 
+
+                for(let c = 1; c < reelCounts.length; c++) {
+                    let foundInColumn = false;
+                    let matchesInCol = [];
+
+                    currentMatrix[c].forEach((symCheck, rowCheckIdx) => {
+                        if (symCheck === "Wild" || targetSym === "Wild" || symCheck === targetSym) {
+                            foundInColumn = true;
+                            matchesInCol.push({col: c, row: rowCheckIdx});
+                            if (targetSym === "Wild" && symCheck !== "Wild") {
+                                targetSym = symCheck;
+                            }
+                        }
+                    });
+
+                    if (foundInColumn) {
+                        matchLength++;
+                        if (c === 1) {
+                            countSymbolsInCol1And2 += matchesInCol.length;
+                        }
+                        trackingExplodes = trackingExplodes.concat(matchesInCol);
+                    } else {
+                        break;
+                    }
+                }
+
+                if (matchLength >= 3) {
+                    winLines++;
+                    trackingExplodes.forEach(pos => {
+                        explodeMap[pos.col][pos.row] = true;
+                    });
+
+                    let col3Matches = trackingExplodes.filter(pos => pos.col === 2);
+                    
+                    if (countSymbolsInCol1And2 >= 2 && col3Matches.length >= 2) {
+                        let firstMatchInCol3 = col3Matches[0];
+                        if (!pendingWilds.some(w => w.col === 2 && w.row === firstMatchInCol3.row)) {
+                            pendingWilds.push({ col: 2, row: firstMatchInCol3.row });
+                        }
+                    } 
+                    else if (countSymbolsInCol1And2 >= 3 && matchLength >= 3) {
+                        let validRowCol3 = trackingExplodes.find(pos => pos.col === 2);
+                        if (validRowCol3 && !pendingWilds.some(w => w.col === 2 && w.row === validRowCol3.row)) {
+                            pendingWilds.push({ col: 2, row: validRowCol3.row });
+                        }
+                    } 
+                    else if (matchLength >= 4) {
+                        let targetColWild = (matchLength >= 4) ? 3 : 2;
+                        let validRow = trackingExplodes.find(pos => pos.col === targetColWild);
+                        if (validRow && !pendingWilds.some(w => w.col === validRow.col && w.row === validRow.row)) {
+                            pendingWilds.push({ col: validRow.col, row: validRow.row });
+                        }
+                    }
+                }
+            });
+
+            if (winLines === 0) {
+                // Nếu đang kích hoạt chuỗi ép trả tiền thắng mà lượt này xui không trúng dòng nào, ta chủ động tắt trạng thái ép để vòng sau quay tiếp ngẫu nhiên
+                return false; 
+            }
+
+            for(let c=0; c<reelCounts.length; c++) {
+                const strip = document.getElementById(`strip-${c}`);
+                explodeMap[c].forEach((shouldExplode, r) => {
+                    if(shouldExplode) {
+                        strip.children[r].classList.add('win-highlight');
+                    }
+                });
+            }
+
+            let seq = isFreeSpinSessionActive ? multiplierSequenceFS : multiplierSequenceNormal;
+            let activeMultiplier = seq[comboIndex];
+            
+            let betRatio = 1;
+            let isHighTierSymbol = false; 
+
+            explodeMap[0].forEach((shouldExplode, rowIdx) => {
+                if(shouldExplode){
+                    const symbolEat = currentMatrix[0][rowIdx];
+                    switch(symbolEat){
+                        case 'J': case 'Q': betRatio = 1; break; 
+                        case 'A': case 'K': betRatio = 2; break; 
+                        case '🪖': case '🍾': betRatio = 5; break; 
+                        case '🔫': betRatio = 8; isHighTierSymbol = true; break; 
+                        case '🤠': betRatio = 10; isHighTierSymbol = true; break; 
+                        default: betRatio = 1; break;
+                    }
+                }
+            });
+
+            // TỈ LỆ ĂN NỔ HŨ THEO PHẦN TRĂM CẤP ĐỘ TRONG VÒNG MIỄN PHÍ
+            if (isHighTierSymbol) {
+                if (isFreeSpinSessionActive) {
+                    let randFS = Math.random() * 100;
+                    if (randFS <= 0.1) {
+                        betRatio = 1024; 
+                    } else if (randFS <= 1.1) {
+                        betRatio = 512;  
+                    } else if (randFS <= 3.1) {
+                        betRatio = 256;  
+                    } else if (randFS <= 6.1) {
+                        betRatio = 128;  
+                    } else if (randFS <= 11.1) {
+                        betRatio = 64;   
+                    }
+                } else {
+                    if (Math.random() < 0.10) {
+                        let grandMultipliers = [128, 256, 512, 1024];
+                        betRatio = grandMultipliers[Math.floor(Math.random() * grandMultipliers.length)];
+                    }
+                }
+            }
+
+            // Nhánh ép trả lại đủ số tiền đã bỏ tiền ra mua tính năng Scatter ban đầu
+            if (forcePayoutGuarantee && buyFeaturePricePaid > 0) {
+                // Tự động đẩy hệ số nhân nổ hũ lên cao để tổng số tiền nhận được kéo lại được toàn bộ vốn ban đầu
+                betRatio = Math.max(betRatio, Math.ceil(buyFeaturePricePaid / (bet * winLines * activeMultiplier)));
+                // Gom đủ tiền thắng lớn hoàn vốn xong, tắt cơ chế bảo hiểm để quay ngẫu nhiên bình thường
+                forcePayoutGuarantee = false; 
+                buyFeaturePricePaid = 0;
+            }
+
+            let stepPrize = bet * winLines * activeMultiplier * betRatio;
+            totalTurnWin += stepPrize;
+            userData.balance += stepPrize;
+            updateLobby();
+            
+            document.getElementById('win-amount-display').innerText = `+${totalTurnWin.toLocaleString()} $`;
+
+            if (!isCurrentTurnSkip) {
+                await sleep(600); 
+            }
+
+            for(let c=0; c<reelCounts.length; c++) {
+                const strip = document.getElementById(`strip-${c}`);
+                explodeMap[c].forEach((shouldExplode, r) => {
+                    if(shouldExplode) {
+                        strip.children[r].classList.add('pop-out');
+                    }
+                });
+            }
+
+            if (!isCurrentTurnSkip) {
+                await sleep(300); 
+            }
+
+            for(let c=0; c<reelCounts.length; c++) {
+                const strip = document.getElementById(`strip-${c}`);
+                const columnSymbols = currentMatrix[c];
+                
+                const remainingSymbols = [];
+                explodeMap[c].forEach((shouldExplode, r) => {
+                    if(!shouldExplode) {
+                        remainingSymbols.push(columnSymbols[r]);
+                    }
+                });
+
+                pendingWilds.forEach(wildPos => {
+                    if (wildPos.col === c) {
+                        remainingSymbols.splice(0, 0, "Wild"); 
+                    }
+                });
+
+                const neededCount = reelCounts[c] - remainingSymbols.length;
+
+                strip.innerHTML = '';
+                for(let k=0; k<neededCount; k++) {
+                    const emptySym = document.createElement('div');
+                    emptySym.className = 'symbol';
+                    emptySym.style.opacity = '0'; 
+                    strip.appendChild(emptySym);
+                }
+                remainingSymbols.forEach(symChar => {
+                    const sym = document.createElement('div');
+                    sym.className = 'symbol';
+                    sym.innerText = symChar;
+                    if(symChar === "Wild") sym.classList.add('wild-sym');
+                    if(symChar === "Scatter") sym.classList.add('scatter-sym');
+                    strip.appendChild(sym);
+                });
+            }
+
+            if (!isCurrentTurnSkip) {
+                await sleep(250);
+            }
+
+            for(let c=0; c<reelCounts.length; c++) {
+                const strip = document.getElementById(`strip-${c}`);
+                
+                const currentSymbolsInDom = Array.from(strip.children)
+                    .map(el => el.innerText)
+                    .filter(txt => txt !== ""); 
+
+                const neededCount = reelCounts[c] - currentSymbolsInDom.length;
+                const newSymbols = [];
+                for(let k=0; k<neededCount; k++) {
+                    newSymbols.push(getRandomSymbol(c));
+                }
+
+                const finalColumnSymbols = [...newSymbols, ...currentSymbolsInDom];
+
+                strip.innerHTML = '';
+                finalColumnSymbols.forEach((symChar, index) => {
+                    const sym = document.createElement('div');
+                    sym.className = 'symbol';
+                    sym.innerText = symChar;
+                    if(symChar === "Wild") sym.classList.add('wild-sym');
+                    if(symChar === "Scatter") sym.classList.add('scatter-sym');
+                    
+                    if(index < neededCount) {
+                        if (isCurrentTurnSkip) {
+                            sym.style.opacity = '1';
+                            sym.style.transform = 'translateY(0)';
+                        } else {
+                            sym.style.opacity = '0';
+                            sym.style.transform = 'translateY(-20px)';
+                            setTimeout(() => {
+                                sym.style.opacity = '1';
+                                sym.style.transform = 'translateY(0)';
+                            }, index * 40);
+                        }
+                        strip.appendChild(sym);
+                    } else {
+                        strip.appendChild(sym);
+                    }
+                });
+            }
+
+            if (!isCurrentTurnSkip) {
+                await sleep(200);
+            }
+            return true; 
+        }
+    </script>
+</body>
+</html>
